@@ -9,6 +9,8 @@
 #define MQTT_RECONNECT 10000L
 #define MQTT_HEARTBEAT 60000L
 #define MQTT_CONNECT_TIMEOUT 30000L // force-reset a connect attempt that hangs longer than this
+#define MQTT_MAX_SET_PAYLOAD 256    // longer /set payloads are ignored (copied on the AsyncTCP task stack)
+#define HOMIE_GET_RESULT_SIZE 100   // size of the result buffer passed to the get callback
 
 class HOMIE_Property {
 public:
@@ -22,6 +24,7 @@ public:
   HOMIE_Property& unit(const char* unit);
   HOMIE_Property& ID(const char* id);
   HOMIE_Property& setSetCallback(void (*callback)(HOMIE_Property* prop, const char* msg));
+  // result points to a buffer of HOMIE_GET_RESULT_SIZE chars
   HOMIE_Property& setGetCallback(bool (*callback)(HOMIE_Property* prop, char* result));
   const char* getName();
   const char* getDatatype();
@@ -86,11 +89,16 @@ public:
   void publishConfig();
 private:
   static HOMIE_Device* getThis( HOMIE_Device* me = nullptr);
-  static void s_connect();
+  static void s_connect(TimerHandle_t timer);
   static void s_onConnect(bool sessionPresent);
   static void s_onDisconnect(AsyncMqttClientDisconnectReason reason);
   static void s_onMessage(char* topic, char* payload, AsyncMqttClientMessageProperties properties, size_t len, size_t index, size_t total);
-  static void s_Heartbeat();
+  static void s_Heartbeat(TimerHandle_t timer);
+  // _nodes is used from the loop task, the AsyncTCP task (onConnect/onMessage)
+  // and the timer task; recursive because set callbacks may call sendUpdates()/addNode()
+  void lockNodes();
+  void unlockNodes();
+  SemaphoreHandle_t _nodes_mutex;
   void onConnect(bool sessionPresent);
   //void onDisconnect(AsyncMqttClientDisconnectReason reason);
   void onMessage(char* topic, char* payload, AsyncMqttClientMessageProperties properties, size_t len, size_t index, size_t total);

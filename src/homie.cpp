@@ -3,7 +3,7 @@
 #include "homie.h"
 
 HOMIE_Property::HOMIE_Property(const char* name) {
-  strncpy(_name, name, sizeof(_name));
+  strlcpy(_name, name, sizeof(_name));
   for(int i = 0; i < strlen(_name); ++i) {
     _name[i] = tolower(_name[i]);
   }
@@ -20,7 +20,7 @@ HOMIE_Property::HOMIE_Property(const char* name) {
 }
 
 HOMIE_Property& HOMIE_Property::description(const char* description) {
-  strncpy(_description, description, sizeof(_description));
+  strlcpy(_description, description, sizeof(_description));
   return *this;
 }
 
@@ -40,22 +40,22 @@ HOMIE_Property& HOMIE_Property::onlyDirect(bool direct) {
 }
 
 HOMIE_Property& HOMIE_Property::datatype(const char* datatype) {
-  strncpy(_datatype, datatype, sizeof(_datatype));
+  strlcpy(_datatype, datatype, sizeof(_datatype));
   return *this;
 }
 
 HOMIE_Property& HOMIE_Property::format(const char* format) {
-  strncpy(_format, format, sizeof(_format));
+  strlcpy(_format, format, sizeof(_format));
   return *this;
 }
 
 HOMIE_Property& HOMIE_Property::unit(const char* unit) {
-  strncpy(_unit, unit, sizeof(_unit));
+  strlcpy(_unit, unit, sizeof(_unit));
   return *this;
 }
 
 HOMIE_Property& HOMIE_Property::ID(const char* id) {
-  strncpy(_ID, id, sizeof(_ID));
+  strlcpy(_ID, id, sizeof(_ID));
   return *this;
 }
 
@@ -109,7 +109,7 @@ void HOMIE_Property::processSet(const char* topic, const char* msg) {
   if(strncmp(topic, _name, p - topic)) {
     return;
   }
-  if(strncmp(p, "/set", 4)) {
+  if(strcmp(p, "/set")) {
     return;
   }
   if(_settable && _set_callback) {
@@ -122,11 +122,12 @@ void HOMIE_Property::publishValue(const char* topic, AsyncMqttClient* mqttClient
     return;
   }
   char my_topic[strlen(topic) + strlen(_name) + 2];
-  strncpy(my_topic, topic, sizeof(my_topic));
-  strncat(my_topic, "/", sizeof(my_topic) - strlen(my_topic));
-  strncat(my_topic, _name, sizeof(my_topic) - strlen(my_topic));
+  strlcpy(my_topic, topic, sizeof(my_topic));
+  strlcat(my_topic, "/", sizeof(my_topic));
+  strlcat(my_topic, _name, sizeof(my_topic));
   if(_get_callback) {
-    char result_msg[100];
+    char result_msg[HOMIE_GET_RESULT_SIZE];
+    result_msg[0] = '\0';
     if(_get_callback(this, result_msg)) {
       mqttClient->publish(my_topic, 1, _retained, result_msg);
     }
@@ -135,9 +136,9 @@ void HOMIE_Property::publishValue(const char* topic, AsyncMqttClient* mqttClient
 
 void HOMIE_Property::unpublishConfig(const char* topic, AsyncMqttClient* mqttClient) {
   char my_topic[strlen(topic) + strlen(_name) + 2];
-  strncpy(my_topic, topic, sizeof(my_topic));
-  strncat(my_topic, "/", sizeof(my_topic) - strlen(my_topic));
-  strncat(my_topic, _name, sizeof(my_topic) - strlen(my_topic));
+  strlcpy(my_topic, topic, sizeof(my_topic));
+  strlcat(my_topic, "/", sizeof(my_topic));
+  strlcat(my_topic, _name, sizeof(my_topic));
   sub_publish(mqttClient, my_topic, "/$name", "", true);
   sub_publish(mqttClient, my_topic, "/$settable", "", true);
   sub_publish(mqttClient, my_topic, "/$datatype", "", true);
@@ -151,16 +152,16 @@ void HOMIE_Property::unpublishConfig(const char* topic, AsyncMqttClient* mqttCli
     sub_publish(mqttClient, my_topic, "/$unit", "", true);
   }
   if(_settable) {
-    strncat(my_topic, "/set", sizeof(my_topic) - strlen(my_topic));
+    strlcat(my_topic, "/set", sizeof(my_topic));
     mqttClient->unsubscribe(my_topic);
   }
 }
 
 void HOMIE_Property::publishConfig(const char* topic, AsyncMqttClient* mqttClient) {
   char my_topic[strlen(topic) + strlen(_name) + 6]; //also space for "/set"
-  strncpy(my_topic, topic, sizeof(my_topic));
-  strncat(my_topic, "/", sizeof(my_topic) - strlen(my_topic));
-  strncat(my_topic, _name, sizeof(my_topic) - strlen(my_topic));
+  strlcpy(my_topic, topic, sizeof(my_topic));
+  strlcat(my_topic, "/", sizeof(my_topic));
+  strlcat(my_topic, _name, sizeof(my_topic));
   sub_publish(mqttClient, my_topic, "/$name", _description, true);
   sub_publish(mqttClient, my_topic, "/$settable", _settable ? "true" : "false", true);
   if(!_retained) {
@@ -174,7 +175,7 @@ void HOMIE_Property::publishConfig(const char* topic, AsyncMqttClient* mqttClien
     sub_publish(mqttClient, my_topic, "/$unit", _unit, true);
   }
   if(_settable) {
-    strncat(my_topic, "/set", sizeof(my_topic) - strlen(my_topic));
+    strlcat(my_topic, "/set", sizeof(my_topic));
     mqttClient->subscribe(my_topic, 1);
   }
 }
@@ -184,15 +185,15 @@ void HOMIE_Property::sub_publish(AsyncMqttClient* mqttClient, const char* topic,
     return;
   }
   char new_subtopic[strlen(topic) + strlen(subtopic) + 2];
-  strncpy(new_subtopic, topic, sizeof(new_subtopic));
-  strncat(new_subtopic, subtopic, sizeof(new_subtopic) - strlen(new_subtopic));
+  strlcpy(new_subtopic, topic, sizeof(new_subtopic));
+  strlcat(new_subtopic, subtopic, sizeof(new_subtopic));
   mqttClient->publish(new_subtopic, 1, retain, msg);
 }
 
 //////////////////////////////////////
 
 HOMIE_Node::HOMIE_Node(const char* name) {
-  strncpy(_name, name, sizeof(_name));
+  strlcpy(_name, name, sizeof(_name));
   for(int i = 0; i < strlen(_name); ++i) {
     _name[i] = tolower(_name[i]);
   }
@@ -201,12 +202,12 @@ HOMIE_Node::HOMIE_Node(const char* name) {
 }
 
 HOMIE_Node& HOMIE_Node::description(const char* name) {
-  strncpy(_description, name, sizeof(_description));
+  strlcpy(_description, name, sizeof(_description));
   return *this;
 }
 
 HOMIE_Node& HOMIE_Node::type(const char* type) {
-  strncpy(_type, type, sizeof(_type));
+  strlcpy(_type, type, sizeof(_type));
   return *this;
 }
 
@@ -245,9 +246,9 @@ void HOMIE_Node::processSet(const char* topic, const char* msg) {
 
 void HOMIE_Node::publishValue(const char* topic, AsyncMqttClient* mqttClient, HOMIE_Property* ident) {
   char new_topic[strlen(topic) + strlen(_name) + 2];
-  strncpy(new_topic, topic, sizeof(new_topic));
-  strncat(new_topic, "/", sizeof(new_topic) - strlen(new_topic));
-  strncat(new_topic, _name, sizeof(new_topic) - strlen(new_topic));
+  strlcpy(new_topic, topic, sizeof(new_topic));
+  strlcat(new_topic, "/", sizeof(new_topic));
+  strlcat(new_topic, _name, sizeof(new_topic));
   for(auto it : _properties) {
     if(!ident) {
       it->publishValue(new_topic, mqttClient);
@@ -259,9 +260,9 @@ void HOMIE_Node::publishValue(const char* topic, AsyncMqttClient* mqttClient, HO
 
 void HOMIE_Node::unpublishConfig(const char* topic, AsyncMqttClient* mqttClient) {
   char new_topic[strlen(topic) + strlen(_name) + 2];
-  strncpy(new_topic, topic, sizeof(new_topic));
-  strncat(new_topic, "/", sizeof(new_topic) - strlen(new_topic));
-  strncat(new_topic, _name, sizeof(new_topic) - strlen(new_topic));
+  strlcpy(new_topic, topic, sizeof(new_topic));
+  strlcat(new_topic, "/", sizeof(new_topic));
+  strlcat(new_topic, _name, sizeof(new_topic));
   //strncat(subtopic, )
   sub_publish(mqttClient, new_topic, "/$name", "", true);
   sub_publish(mqttClient, new_topic, "/$type", "", true);
@@ -273,22 +274,23 @@ void HOMIE_Node::unpublishConfig(const char* topic, AsyncMqttClient* mqttClient)
 
 void HOMIE_Node::publishConfig(const char* topic, AsyncMqttClient* mqttClient) {
   char new_topic[strlen(topic) + strlen(_name) + 2];
-  strncpy(new_topic, topic, sizeof(new_topic));
-  strncat(new_topic, "/", sizeof(new_topic) - strlen(new_topic));
-  strncat(new_topic, _name, sizeof(new_topic) - strlen(new_topic));
+  strlcpy(new_topic, topic, sizeof(new_topic));
+  strlcat(new_topic, "/", sizeof(new_topic));
+  strlcat(new_topic, _name, sizeof(new_topic));
   sub_publish(mqttClient, new_topic, "/$name", _description, true);
   sub_publish(mqttClient, new_topic, "/$type", _type, true);
-  int l = 0;
+  int l = 1; // terminating null, also for an empty list
   for(auto it : _properties) {
     l += strlen(it->getName()) + 1;
   }
-  char props[l] = "";
+  char props[l];
+  props[0] = '\0';
   bool first = true;
   for(auto it : _properties) {
     if(!first) {
-      strncat(props, ",", sizeof(props));
+      strlcat(props, ",", sizeof(props));
     }
-    strncat(props, it->getName(), sizeof(props));
+    strlcat(props, it->getName(), sizeof(props));
     first  = false;
   }
 
@@ -303,8 +305,8 @@ void HOMIE_Node::sub_publish(AsyncMqttClient* mqttClient, const char* topic, con
     return;
   }
   char new_subtopic[strlen(topic) + strlen(subtopic) + 2];
-  strncpy(new_subtopic, topic, sizeof(new_subtopic));
-  strncat(new_subtopic, subtopic, sizeof(new_subtopic) - strlen(new_subtopic));
+  strlcpy(new_subtopic, topic, sizeof(new_subtopic));
+  strlcat(new_subtopic, subtopic, sizeof(new_subtopic));
   mqttClient->publish(new_subtopic, 1, retain, msg);
 }
 
@@ -313,44 +315,61 @@ void HOMIE_Node::sub_publish(AsyncMqttClient* mqttClient, const char* topic, con
 
 HOMIE_Device::HOMIE_Device(const char* mqtt_server, uint16_t mqtt_port) : _mqtt_port(mqtt_port) {
   getThis(this);
-  strncpy(_mqtt_server, mqtt_server, sizeof(_mqtt_server)); // we need permanent allocated char*
+  strlcpy(_mqtt_server, mqtt_server, sizeof(_mqtt_server)); // we need permanent allocated char*
   _mqttClient = nullptr;
   _heartbeat_interval_ms = MQTT_HEARTBEAT;
   _reconnect_count = 0;
   _connect_start = 0;
+  _nodes_mutex = xSemaphoreCreateRecursiveMutex();
+}
+
+void HOMIE_Device::lockNodes() {
+  xSemaphoreTakeRecursive(_nodes_mutex, portMAX_DELAY);
+}
+
+void HOMIE_Device::unlockNodes() {
+  xSemaphoreGiveRecursive(_nodes_mutex);
 }
 
 HOMIE_Device& HOMIE_Device::addNode(HOMIE_Node* node) {
+  lockNodes();
   _nodes.push_back(node);
+  unlockNodes();
   return *this;
 }
 
+// must not be called from a set/get callback: the caller is iterating over _nodes
 bool HOMIE_Device::removeNode(const char* name) {
   HOMIE_Node* p = nullptr;
-  //auto p = std::find_if(_nodes.begin(), _nodes.end(), [&name] (const HOMIE_Node &n) { return n.getName() == name; });
+  lockNodes();
   for(auto it : _nodes) {
     if(!strcmp(it->getName(), name)) {
       p = it;
+      break;
     }
   }
   if(!p) {
+    unlockNodes();
     return false;
   }
-  p->unpublishConfig(_fullbase, _mqttClient);
-  p->removeProperties();
+  if(_mqttClient) {
+    p->unpublishConfig(_fullbase, _mqttClient);
+  }
   std::erase(_nodes, p);
+  unlockNodes();
+  p->removeProperties();
   delete p;
   publishConfig();
   return true;
 }
 
 HOMIE_Device& HOMIE_Device::setFirmware(const char* fw) {
-  strncpy(_firmware, fw, sizeof(_firmware));
+  strlcpy(_firmware, fw, sizeof(_firmware));
   return *this;
 }
 
 HOMIE_Device& HOMIE_Device::setVersion(const char* ver) {
-  strncpy(_version, ver, sizeof(_version));
+  strlcpy(_version, ver, sizeof(_version));
   return *this;
 }
 
@@ -372,9 +391,11 @@ void HOMIE_Device::onConnect(bool sessionPresent) {
   //Serial.print("Session present: ");
   //Serial.println(sessionPresent);
   publishConfig();
+  lockNodes();
   for(auto it : _nodes) {
     it->publishValue(_fullbase, _mqttClient);
   }
+  unlockNodes();
   xTimerStart(_mqttHeartbeatTimer, 0);
   _reconnect_count = 0;
   _connect_start = 0;
@@ -389,30 +410,34 @@ void HOMIE_Device::s_onMessage(char* topic, char* payload, AsyncMqttClientMessag
 }
 
 void HOMIE_Device::onMessage(char* topic, char* payload, AsyncMqttClientMessageProperties properties, size_t len, size_t index, size_t total) {
-  if(!len) {
+  // only complete, small payloads: pl lives on the AsyncTCP task stack
+  if(!len || (len != total) || (len > MQTT_MAX_SET_PAYLOAD)) {
     return;
   }
-  char pl[len+1];
+  size_t base_len = strlen(_fullbase);
+  // topic must be "<fullbase>/<something>"; also rejects "<fullbase>" alone and "<fullbase>2/..."
+  if(strncmp(topic, _fullbase, base_len) || (topic[base_len] != '/')) {
+    return;
+  }
+  char pl[len + 1];
+  memcpy(pl, payload, len); // payload is not null terminated
   pl[len] = '\0';
-  strncpy(pl, payload, len);
-  if(strncmp(topic, _fullbase, strlen(_fullbase))) {
-    return;
-  }
-  char new_topic[strlen(topic) - strlen(_fullbase) + 1];
-  strncpy(new_topic, &topic[strlen(_fullbase) + 1], sizeof(new_topic));
+  const char* new_topic = &topic[base_len + 1];
+  lockNodes();
   for(auto it : _nodes) {
     it->processSet(new_topic, pl);
   }
+  unlockNodes();
 }
 
-void HOMIE_Device::s_Heartbeat() {
+void HOMIE_Device::s_Heartbeat(TimerHandle_t timer) {
   getThis()->Heartbeat();
 }
 
 // runs only while connected (started in onConnect, stopped in onDisconnect);
 // reconnecting is done by the always running reconnect timer, see connect()
 void HOMIE_Device::Heartbeat() {
-  if (_mqttClient->connected()) {
+  if (connected()) {
     sub_publish("/$stats/uptime", millis()/1000, true);
     // TODO handle additional stats
   }
@@ -424,27 +449,27 @@ void HOMIE_Device::setHeartbeatInterval(uint32_t hb_time_ms) {
 
 
 void HOMIE_Device::begin(const char* name, const char* base) {
-  strncpy(_name, name, sizeof(_name));
-  strncpy(_fullbase, base, sizeof(_fullbase));
-  strncat(_fullbase, "/", sizeof(_fullbase) - strlen(_fullbase));
-  strncat(_fullbase, name, sizeof(_fullbase) - strlen(_fullbase));
-  strncpy(_will_topic, _fullbase, sizeof(_will_topic)); // we need permanent allocated char*
-  strncat(_will_topic, "/$state", sizeof(_will_topic) - strlen(_will_topic));
+  strlcpy(_name, name, sizeof(_name));
+  strlcpy(_fullbase, base, sizeof(_fullbase));
+  strlcat(_fullbase, "/", sizeof(_fullbase));
+  strlcat(_fullbase, name, sizeof(_fullbase));
+  strlcpy(_will_topic, _fullbase, sizeof(_will_topic)); // we need permanent allocated char*
+  strlcat(_will_topic, "/$state", sizeof(_will_topic));
   _mqttClient = new AsyncMqttClient();
   _mqttClient->setServer(_mqtt_server, _mqtt_port);
   _mqttClient->setWill(_will_topic, 1, true, _last_will);
   _mqttClient->onConnect(s_onConnect);
   _mqttClient->onDisconnect(s_onDisconnect);
   _mqttClient->onMessage(s_onMessage);
-  _mqttReconnectTimer = xTimerCreate("mqttReconnTimer", pdMS_TO_TICKS(MQTT_RECONNECT), pdTRUE, (void*)0, reinterpret_cast<TimerCallbackFunction_t>(s_connect));
-  _mqttHeartbeatTimer = xTimerCreate("mqttHBTimer", pdMS_TO_TICKS(_heartbeat_interval_ms), pdTRUE, (void*)0, reinterpret_cast<TimerCallbackFunction_t>(s_Heartbeat));
+  _mqttReconnectTimer = xTimerCreate("mqttReconnTimer", pdMS_TO_TICKS(MQTT_RECONNECT), pdTRUE, (void*)0, s_connect);
+  _mqttHeartbeatTimer = xTimerCreate("mqttHBTimer", pdMS_TO_TICKS(_heartbeat_interval_ms), pdTRUE, (void*)0, s_Heartbeat);
   if(WiFi.isConnected()) {
     _mqttClient->connect();
   }
   xTimerStart(_mqttReconnectTimer, 0);
 }
 
-void HOMIE_Device::s_connect() {
+void HOMIE_Device::s_connect(TimerHandle_t timer) {
   getThis()->connect();
 }
 
@@ -493,46 +518,53 @@ void HOMIE_Device::publishConfig() {
   sub_publish("/$stats", "uptime", true);
   sub_publish("/$stats/uptime", millis()/1000, true);
   sub_publish("/$stats/interval", _heartbeat_interval_ms/1000, true);
-  int l = 0;
+  lockNodes();
+  int l = 1; // terminating null, also for an empty list
   for(auto it : _nodes) {
     l += strlen(it->getName()) + 1;
   }
-  char nodes[l] = "";
+  char nodes[l];
+  nodes[0] = '\0';
   bool first = true;
   for(auto it : _nodes) {
     if(!first) {
-      strncat(nodes, ",", sizeof(nodes));
+      strlcat(nodes, ",", sizeof(nodes));
     }
-    strncat(nodes, it->getName(), sizeof(nodes));
+    strlcat(nodes, it->getName(), sizeof(nodes));
     first  = false;
   }
   sub_publish("/$nodes", nodes, true);
-  for(auto it : _nodes) {
-    it->publishConfig(_fullbase, _mqttClient);
+  if(_mqttClient) {
+    for(auto it : _nodes) {
+      it->publishConfig(_fullbase, _mqttClient);
+    }
   }
+  unlockNodes();
   sub_publish("/$state", "ready", true);
 }
 
 void HOMIE_Device::sub_publish(const char* subtopic, const char* msg, bool retain) {
-  if (!_mqttClient->connected()) {
+  if (!connected()) {
     return;
   }
   char buffer[strlen(_fullbase) + strlen(subtopic) + 2];
-  strncpy(buffer, _fullbase, sizeof(buffer));
-  strncat(buffer, subtopic, sizeof(buffer) - strlen(buffer));
+  strlcpy(buffer, _fullbase, sizeof(buffer));
+  strlcat(buffer, subtopic, sizeof(buffer));
   _mqttClient->publish(buffer, 1, retain, msg);
 }
 
 void HOMIE_Device::sub_publish(const char* subtopic, int data, bool retain) {
-  char str[9];
+  char str[12];
   sub_publish( subtopic, itoa(data, str, 10), retain);
 }
 
 void HOMIE_Device::sendUpdates(HOMIE_Property* ident) {
-  if(!_mqttClient->connected()) {
+  if(!connected()) {
     return;
   }
+  lockNodes();
   for(auto it : _nodes) {
     it->publishValue(_fullbase, _mqttClient, ident);
   }
+  unlockNodes();
 }
