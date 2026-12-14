@@ -317,6 +317,7 @@ HOMIE_Device::HOMIE_Device(const char* mqtt_server, uint16_t mqtt_port) : _mqtt_
   _mqttClient = nullptr;
   _heartbeat_interval_ms = MQTT_HEARTBEAT;
   _reconnect_count = 0;
+  _connect_start = 0;
 }
 
 HOMIE_Device& HOMIE_Device::addNode(HOMIE_Node* node) {
@@ -328,7 +329,7 @@ bool HOMIE_Device::removeNode(const char* name) {
   HOMIE_Node* p = nullptr;
   //auto p = std::find_if(_nodes.begin(), _nodes.end(), [&name] (const HOMIE_Node &n) { return n.getName() == name; });
   for(auto it : _nodes) {
-    if(it->getName() == name) {
+    if(!strcmp(it->getName(), name)) {
       p = it;
     }
   }
@@ -376,6 +377,7 @@ void HOMIE_Device::onConnect(bool sessionPresent) {
   }
   xTimerStart(_mqttHeartbeatTimer, 0);
   _reconnect_count = 0;
+  _connect_start = 0;
 }
 
 void HOMIE_Device::s_onDisconnect(AsyncMqttClientDisconnectReason reason) {
@@ -407,24 +409,12 @@ void HOMIE_Device::s_Heartbeat() {
   getThis()->Heartbeat();
 }
 
+// runs only while connected (started in onConnect, stopped in onDisconnect);
+// reconnecting is done by the always running reconnect timer, see connect()
 void HOMIE_Device::Heartbeat() {
   if (_mqttClient->connected()) {
     sub_publish("/$stats/uptime", millis()/1000, true);
     // TODO handle additional stats
-  } else {
-    if (WiFi.isConnected()) {
-      _reconnect_count++;
-      if(_reconnect_count > 3) {
-        delete _mqttClient;
-        _mqttClient = new AsyncMqttClient();
-        _mqttClient->setServer(_mqtt_server, _mqtt_port);
-        _mqttClient->setWill(_will_topic, 1, true, _last_will);
-        _mqttClient->onConnect(s_onConnect);
-        _mqttClient->onDisconnect(s_onDisconnect);
-        _mqttClient->onMessage(s_onMessage);
-      }
-      _mqttClient->connect();
-    }
   }
 }
 
@@ -459,19 +449,32 @@ void HOMIE_Device::s_connect() {
 }
 
 void HOMIE_Device::connect() {
-  if(_mqttClient) {
-    if(_mqttClient->connected()) {
-      return;
-    }
-    if(WiFi.isConnected()) {
-      _reconnect_count++;
-      _mqttClient->connect();
-    }
+  if(!_mqttClient) {
+    return;
   }
+  if(_mqttClient->connected()) {
+    _connect_start = 0;
+    return;
+  }
+  if(!WiFi.isConnected()) {
+    return;
+  }
+  uint32_t now = millis();
+  if(!_connect_start) {
+    _connect_start = now;
+  } else if((now - _connect_start) > MQTT_CONNECT_TIMEOUT) {
+    // AsyncMqttClient stays in CONNECTING forever if the TCP/DNS connect fails without
+    // a disconnect callback, and then ignores every connect(). A forced disconnect
+    // resets its state to DISCONNECTED, so the connect() below starts a new attempt.
+    _mqttClient->disconnect(true);
+    _connect_start = now;
+  }
+  _reconnect_count++;
+  _mqttClient->connect();
 }
 
 bool HOMIE_Device::connected() {
-  return _mqttClient->connected();
+  return _mqttClient && _mqttClient->connected();
 }
 
 int HOMIE_Device::reconnectCount() {

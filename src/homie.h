@@ -8,6 +8,7 @@
 
 #define MQTT_RECONNECT 10000L
 #define MQTT_HEARTBEAT 60000L
+#define MQTT_CONNECT_TIMEOUT 30000L // force-reset a connect attempt that hangs longer than this
 
 class HOMIE_Property {
 public:
@@ -101,6 +102,7 @@ private:
   uint16_t _mqtt_port;
   AsyncMqttClient* _mqttClient;
   int _reconnect_count;
+  uint32_t _connect_start;
   char _name[20];
   char _firmware[20];
   char _version[10];
