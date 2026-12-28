@@ -142,9 +142,7 @@ void HOMIE_Property::unpublishConfig(const char* topic, AsyncMqttClient* mqttCli
   sub_publish(mqttClient, my_topic, "/$name", "", true);
   sub_publish(mqttClient, my_topic, "/$settable", "", true);
   sub_publish(mqttClient, my_topic, "/$datatype", "", true);
-  if(!_retained) {
-    sub_publish(mqttClient, my_topic, "/$retained", "", true);
-  }
+  sub_publish(mqttClient, my_topic, "/$retained", "", true);
   if(strlen(_format)) {
     sub_publish(mqttClient, my_topic, "/$format", "", true);
   }
@@ -164,9 +162,8 @@ void HOMIE_Property::publishConfig(const char* topic, AsyncMqttClient* mqttClien
   strlcat(my_topic, _name, sizeof(my_topic));
   sub_publish(mqttClient, my_topic, "/$name", _description, true);
   sub_publish(mqttClient, my_topic, "/$settable", _settable ? "true" : "false", true);
-  if(!_retained) {
-    sub_publish(mqttClient, my_topic, "/$retained", "false", true);
-  }
+  // always sent, also if true (the default): otherwise a "false" from an older firmware stays on the broker
+  sub_publish(mqttClient, my_topic, "/$retained", _retained ? "true" : "false", true);
   sub_publish(mqttClient, my_topic, "/$datatype", _datatype, true);
   if(strlen(_format)) {
     sub_publish(mqttClient, my_topic, "/$format", _format, true);
