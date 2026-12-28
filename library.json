@@ -1,6 +1,6 @@
 {
     "name": "Homie",
-    "version": "0.7.6",
+    "version": "0.7.7",
     "description": "Library to control MQT Homie device",
     "keywords": "homie mqtt",
     "homepage": "https://github.com/Port-Net/Homie",
@@ -21,8 +21,8 @@
     ],
     "dependencies": [
       {
-        "owner": "marvinroger",
         "name": "AsyncMqttClient",
+        "version": "https://github.com/Port-Net/async-mqtt-client.git#15961dd76e87d0d190c1ec7949c5e125bbfee3a5",
         "platforms": "espressif32"
       },
       {
